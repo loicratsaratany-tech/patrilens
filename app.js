@@ -109,9 +109,9 @@ const load=async()=>{
  try{const r=await Verrou.api('donnees',{s:Verrou.session()});if(g===gen)await poser(r.v)}
  catch(e){if(g!==gen)return;if(e.code==='session'||e.code==='appareil'){busy=false;Verrou.fermer();return}rate(e)}
  if(g===gen){busy=false;all()}};
-/* Appelé par l'écran de verrouillage */
+/* Appelé par l'écran de verrouillage. Montants masqués à chaque déverrouillage (demande du propriétaire) ; l'œil les affiche. */
 let gen=0;
-window.Appli={ouvrir:async v=>{gen++;busy=false;tab='';if(v){try{await poser(v)}catch(e){rate(e)}go()}else{go();load()}},
+window.Appli={ouvrir:async v=>{gen++;busy=false;hid=true;tab='';if(v){try{await poser(v)}catch(e){rate(e)}go()}else{go();load()}},
  vider:()=>{gen++;busy=false;D=null;PRIX=null;at=null;st={k:'load'};opn.clear();if($('dlg').open)$('dlg').close();for(const i of['din','wbody','elist','fees','msci','net','plan','flist','einfo','feen'])$(i).innerHTML='';all()}};
 /* ---------- États affichés ---------- */
 const hm=d=>`${d.getHours()}\u00a0h\u00a0${String(d.getMinutes()).padStart(2,'0')}`;

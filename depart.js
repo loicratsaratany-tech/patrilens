@@ -1,0 +1,1 @@
+Appli.vider();Verrou.demarrer();

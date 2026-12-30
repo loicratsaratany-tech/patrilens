@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'self';style-src 'self' 'unsafe-inline';img-src 'self';manifest-src 'self';connect-src https://script.google.com https://script.googleusercontent.com;base-uri 'none';form-action 'none'">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#0b1120">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Patrilens"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icone-180.png"><link rel="icon" href="icone-192.png">
+<title>Patrilens</title>
+<style>
+:root{--bg:#0b1120;--card:#151d31;--line:#273250;--ink:#f5f6fb;--soft:#a9b3cb;--iris:#8496ff;--up:#5fdca8;--down:#ff7a70;--warn:#f3c26b;
+--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px);--l:max(20px,env(safe-area-inset-left,0px));--r:max(20px,env(safe-area-inset-right,0px))}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html{background:var(--bg);-webkit-text-size-adjust:100%}
+body{margin:0;color-scheme:dark;background:var(--bg);color:var(--ink);font:17px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow-x:clip}
+h1,h2,h3,p,ul,dl,dd{margin:0;padding:0}ul{list-style:none}
+button,summary,a{font:inherit;color:inherit;cursor:pointer}button{border:0;background:none;padding:0}
+:focus-visible{outline:2px solid var(--iris);outline-offset:3px;border-radius:10px}
+main{padding:calc(var(--t) + 14px) 0 calc(var(--b) + 116px);max-width:620px;margin:auto}
+section[hidden]{display:none}
+.pad{padding-left:var(--l);padding-right:var(--r)}
+h1{font-size:34px;line-height:1.1;letter-spacing:-.022em;font-weight:700}
+h2{font-size:22px;line-height:1.2;letter-spacing:-.015em;font-weight:700;margin:36px 0 12px}
+.soft{color:var(--soft)}.small{font-size:15px}.up{color:var(--up)}.down{color:var(--down)}.warn{color:var(--warn)}
+.top{display:flex;align-items:center;justify-content:space-between;min-height:44px}
+.round{width:44px;height:44px;border-radius:50%;background:var(--card);display:grid;place-items:center;flex:none}
+svg.i{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.big{font-size:clamp(46px,14.5vw,60px);line-height:1.05;letter-spacing:-.04em;font-weight:700;margin-top:18px;white-space:nowrap}
+.sub{margin-top:2px;min-height:44px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.why{display:flex;align-items:center;gap:0 8px;flex-wrap:wrap;min-height:44px;text-align:left}.why .chev{margin-left:0}@media(max-width:374px){.why{font-size:16px;gap:0 6px}}
+.bar.up i::before{background:var(--up)}.bar.down i::before{background:var(--down)}.bar.up,.bar.down{color:var(--ink)}li+li>.bar{border-top:1px solid var(--line)}
+#perfs .row{min-height:58px;padding:8px 16px}
+#perfs .chev{transition:transform .2s}#perfs [aria-expanded=true] .chev{transform:rotate(90deg)}
+.lig{background:#10182b;border-top:1px solid var(--line)}#perfs .lig .row{padding:7px 37px 7px 28px;min-height:50px;font-size:16px}#perfs .lig .row>span:first-child b{font-weight:500}
+.fresh{display:flex;gap:8px;align-items:flex-start;font-size:15px;color:var(--soft);margin-top:4px}.fresh.warn{color:var(--warn)}.fresh.down{color:var(--down)}
+.fresh svg{width:18px;height:18px;flex:none;margin-top:1px}
+#chart{display:block;width:100%;height:clamp(180px,calc(100svh - 640px),400px);margin-top:10px;touch-action:pan-y;cursor:crosshair;user-select:none;-webkit-user-select:none}
+.seg{display:flex;background:var(--card);border-radius:14px;padding:3px}
+.seg button{flex:1;min-height:44px;border-radius:11px;color:var(--soft);font-size:15px;font-weight:600}
+.seg button[aria-pressed=true]{background:#2c3860;color:var(--ink)}
+.card{background:var(--card);border-radius:20px;overflow:hidden}
+.row{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:12px 16px;text-align:left}
+li+li .row,li+li details,.row+.row{border-top:1px solid var(--line)}
+.row>span:first-child{flex:1}.row>span:nth-child(2){text-align:right;white-space:nowrap}
+.row b{display:block;font-weight:600}.row small{display:block;font-size:15px;color:var(--soft)}
+.row small.up{color:var(--up)}.row small.down{color:var(--down)}.row small.warn{color:var(--warn)}
+.chev{width:9px;height:15px;flex:none;stroke:#66728f;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.note{color:var(--soft);font-size:15px;margin-top:12px}
+.lead{padding:18px 16px}.lead b{font-size:34px;letter-spacing:-.03em;display:block;line-height:1.15}
+.bar{padding:12px 16px;display:grid;grid-template-columns:1fr auto;gap:8px 12px;list-style:none}
+.bar::-webkit-details-marker{display:none}
+.bar i{grid-column:1/-1;height:8px;background:#222c48;border-radius:4px;overflow:hidden}.bar i::before{content:"";display:block;height:100%;width:var(--w);background:var(--iris);border-radius:0 4px 4px 0}
+details p{display:flex;justify-content:space-between;gap:12px;padding:0 16px 10px;color:var(--soft);font-size:15px}
+nav{position:fixed;z-index:5;left:50%;transform:translateX(-50%);bottom:calc(var(--b) + 10px);width:min(420px,calc(100% - 28px));display:flex;padding:5px;border-radius:32px;background:rgba(30,40,68,.82);-webkit-backdrop-filter:blur(22px) saturate(1.6);backdrop-filter:blur(22px) saturate(1.6);border:1px solid rgba(255,255,255,.1)}
+nav a{position:relative;flex:1;display:grid;justify-items:center;gap:1px;padding:7px 0 6px;border-radius:27px;color:#c3cbe0;text-decoration:none;font-size:13px;font-weight:600}
+nav a[aria-current]{color:#fff;background:rgba(132,150,255,.3)}
+nav em{position:absolute;top:3px;left:calc(50% + 6px);min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#e5484d;color:#fff;font:700 13px/18px -apple-system,system-ui,sans-serif;text-align:center}
+dialog{border:0;padding:0;margin:auto auto 0;width:100%;max-width:620px;max-height:88%;background:#111930;color:var(--ink);border-radius:28px 28px 0 0;overflow:auto;overscroll-behavior:contain}
+dialog::backdrop{background:rgba(3,6,15,.66)}
+dialog .in{padding:20px 20px calc(var(--b) + 28px)}
+@media(prefers-reduced-motion:no-preference){dialog[open]{animation:up .28s cubic-bezier(.2,.8,.2,1)}@keyframes up{from{transform:translateY(40%);opacity:.4}}}
+@media(min-width:900px){
+main{max-width:none;margin:0;padding:40px 40px 60px 268px}main>section{max-width:880px;margin:auto}
+nav{left:0;top:0;bottom:0;transform:none;width:228px;flex-direction:column;justify-content:flex-start;gap:4px;padding:44px 14px;border-radius:0;border:0;border-right:1px solid var(--line);background:#0f1629}
+nav a{flex:none;display:flex;gap:12px;padding:11px 14px;border-radius:12px;font-size:16px}nav em{top:12px;left:auto;right:12px}
+#chart{height:clamp(280px,calc(100vh - 480px),460px)}
+dialog{margin:auto;border-radius:24px}}
+body.ferme{overflow:hidden}body.ferme main,body.ferme nav{visibility:hidden}
+#verrou{display:none;position:fixed;inset:0;z-index:50;background:var(--bg);overflow:auto;padding:calc(var(--t) + 24px) 24px calc(var(--b) + 24px)}
+body.ferme #verrou{display:grid;align-content:safe center;justify-items:center;text-align:center}
+#verrou img{width:72px;height:72px;border-radius:17px;margin-bottom:20px}
+#verrou h1{font-size:26px}#verrou .aide{color:var(--soft);max-width:320px;margin-top:8px;min-height:24px}#verrou .err{color:var(--down)}
+.pts{display:flex;gap:18px;margin:24px 0}.pts i{width:15px;height:15px;border-radius:50%;border:2px solid var(--iris)}.pts i.on{background:var(--iris)}
+.pave{display:grid;grid-template-columns:repeat(3,74px);gap:14px 22px}.pave button{height:74px;border-radius:50%;background:var(--card);font-size:29px;font-weight:500}.pave button:active{background:#2c3860}.pave .nu{background:none;font-size:16px}
+.pave[aria-busy=true]{opacity:.45;pointer-events:none}
+.act{min-height:50px;min-width:260px;border-radius:14px;background:var(--iris);color:#0b1120;font-weight:650;margin-top:22px;padding:0 20px}.act[disabled]{opacity:.5}
+.lien{min-height:44px;margin-top:14px;color:var(--iris);padding:0 12px}
+#mc{width:260px;height:58px;margin-top:22px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 27px/1 -apple-system,system-ui,sans-serif;letter-spacing:.16em;text-align:center}
+@media(max-height:640px){#verrou img{display:none}.pave button{height:60px}.pave{grid-template-columns:repeat(3,60px);gap:10px 22px}.pts{margin:16px 0}}
+body.ferme dialog,body.ferme dialog::backdrop{visibility:hidden}
+</style></head><body class="ferme">
+<div id="verrou" role="dialog" aria-modal="true" aria-label="Accès à Patrilens"></div>
+<main>
+<section id="p-accueil">
+ <div class="pad">
+  <div class="top"><span class="soft" id="lab">Patrimoine total</span><span style="display:flex;gap:10px"><button class="round" id="sec" aria-label="Sécurité et code"></button><button class="round" id="hide" aria-label="Masquer les montants"></button></span></div>
+  <h1 class="big" id="total"></h1>
+  <div class="sub" id="sub" aria-live="off"></div>
+ </div>
+ <svg id="chart" tabindex="0" role="slider" aria-label="Valeur du patrimoine dans le temps"></svg>
+ <div class="pad">
+  <div class="seg" id="per" style="margin-top:12px"></div>
+  <p class="note small" id="perim" style="margin-top:10px"></p>
+  <ul class="card" id="perfs" style="margin-top:14px"></ul>
+  <p class="note small" id="pnote" hidden>% : gain divisé par la valeur de départ et les achats de la période.</p>
+  <div class="card" id="next" style="margin-top:14px"></div>
+  <div class="fresh" id="fresh" style="margin-top:14px"></div>
+  <div id="retry"></div>
+ </div>
+</section>
+<section id="p-contrats" class="pad" hidden><h1>Contrats</h1><p class="note" id="csum" style="margin:6px 0 20px"></p><div class="seg" id="vue" style="margin-bottom:16px"></div><ul class="card" id="clist"></ul>
+<p class="note" id="cnote" hidden>« Par an » : rendement moyen à ce jour, selon la date de chaque versement. Net des frais du contrat, avant impôts.</p></section>
+<section id="p-analyse" class="pad" hidden><h1>Analyse</h1><ul class="card" id="menu" style="margin-top:20px"></ul></section>
+<section id="p-alertes" class="pad" hidden><h1>Alertes</h1><ul class="card" id="alist" style="margin-top:20px"></ul><ul class="card" id="fbtn" style="margin-top:16px"></ul>
+
+</section>
+</main>
+<nav id="nav" aria-label="Sections"></nav>
+<dialog id="dlg" aria-labelledby="dt"><div class="in"><div class="top" style="margin-bottom:16px"><h1 id="dt" style="font-size:28px"></h1><button class="round" id="cx" aria-label="Fermer"></button></div>
+<div class="pane" id="din"></div>
+<div class="pane" id="a-why"><div class="seg" id="wper" style="margin-bottom:18px"></div><div id="wbody"></div></div>
+<div class="pane" id="a-exp"><div class="seg" id="exp"></div><p class="note" id="einfo" style="margin:14px 0"></p><ul class="card" id="elist"></ul></div>
+<div class="pane" id="a-fees"><div class="card" id="fees"></div><p class="note" id="feen"></p></div>
+<div class="pane" id="a-msci"><div class="card" id="msci"></div><p class="note">Mêmes versements, aux mêmes dates, avant impôts.</p></div>
+<div class="pane" id="a-net"><div class="card" id="net"></div><p class="note">Estimation de l'onglet Fiscalité, à ne pas utiliser pour une déclaration.</p></div>
+<div class="pane" id="a-plan"><div id="plan"></div></div>
+<div class="pane" id="a-sec"><ul class="card"><li><button class="row" id="s-chg"><span><b>Changer mon code</b><small>Il faut connaître le code actuel</small></span></button></li><li><button class="row" id="s-oub"><span><b>Code oublié</b><small>Un mail de vérification t'est envoyé</small></span></button></li><li><button class="row" id="s-ver"><span><b>Verrouiller maintenant</b></span></button></li></ul><p class="note">L'appli se verrouille seule après 2 minutes en arrière-plan. Après 5 codes faux, il faut passer par le mail.</p></div>
+<div class="pane" id="a-fresh"><ul class="card" id="flist"></ul></div>
+</div></dialog>
+<script src="config.js"></script>
+<script src="verrou.js"></script>
+<script src="app.js"></script>
+<script src="depart.js"></script>
+</body></html>

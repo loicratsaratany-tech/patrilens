@@ -273,6 +273,27 @@ with sync_playwright() as p:
             voulus = ["12 000 €"]
         manque = [x for x in voulus if x not in t]; trop = [x for x in interdits + ["NaN", "undefined", "Infinity", "Invalid"] if x in t]
         verifie(nom + (f" (absent : {manque})" if manque else "") + (f" (présent : {trop})" if trop else ""), not manque and not trop and len(erreurs) == n0)
+    # Le total et le gain ne couvrent pas les mêmes contrats : la ligne sous le gain nomme ceux qui manquent
+    def sous_gain(v):
+        ouvrir(v); r = []
+        for per in ("1J", "1M", "6M", "1A", "Max"):
+            pg.click(f"#per [data-k='{per}']"); r.append(texte("#sub"))
+        return r
+    pg.evaluate("location.hash = 'accueil'"); pg.wait_for_selector("#p-accueil:not([hidden])")
+    v = copy.deepcopy(DONNEES)
+    verifie("contrat hors du gain nommé, sur chaque période", all("hors versements" in t and "Hors Contrat B" in t for t in sous_gain(v)))
+    haut = lambda: pg.evaluate("document.querySelector('#chart').getBoundingClientRect().top")
+    y = haut(); b = pg.locator("#chart").bounding_box(); pg.mouse.move(b["x"] + 100, b["y"] + 40); pg.mouse.down(); pg.mouse.move(b["x"] + 150, b["y"] + 40)
+    lu = texte("#sub"); y2 = haut(); pg.mouse.up(); pg.mouse.move(0, 0)
+    verifie("doigt sur la courbe : elle ne bouge pas", "Hors" not in lu and abs(y2 - y) < .1)
+    pg.screenshot(path=SORTIE / "9-hors-contrat.png")
+    ajoute("lignes", "Contrat <i>C", "Autre relevé", "", "", "Fonds euros", "Valeur relevé", "", fr(jour(10)), "500", "", "", "500", "-", "Relevé")(v)
+    verifie("deux contrats hors du gain, texte protégé", all("Hors Contrat B et Contrat <i>C" in t for t in sous_gain(v)))
+    pg.set_viewport_size({"width": 320, "height": 844})
+    verifie("deux contrats hors du gain, rien ne dépasse à 320 px", pg.evaluate("document.documentElement.scrollWidth<=innerWidth"))
+    pg.screenshot(path=SORTIE / "10-hors-320.png"); pg.set_viewport_size({"width": 390, "height": 844})
+    v = copy.deepcopy(DONNEES); v["lignes"].pop(2); v["rel"].pop(1)
+    verifie("tous les contrats dans le gain : aucune mention", all("hors versements" in t and "Hors" not in t for t in sous_gain(v)))
     # L'écart entre onglets suit l'œil : masqué puis affiché, sans relire le fichier
     v = copy.deepcopy(DONNEES); met(v, "fisc", 3, "Valeur", "13234"); t = ouvrir(v)
     pg.evaluate("document.querySelector('#hide').click()"); m = pg.evaluate(LIRE)

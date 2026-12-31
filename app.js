@@ -39,7 +39,7 @@ const build=(v,prix)=>{
  const anom=[],flou=new Map(),dire=(t,d)=>{if(!anom.some(x=>x[0]===t&&x[1]===d))anom.push([t,d])},doute=(n,m)=>{if(!flou.has(n))flou.set(n,m)};
  for(const[k,n,max]of[['lignes','Lignes',77],['cours','Cours',77],['expo','Exposition',217],['rel','Relevés',197],['mouv','Mouvements',997],['hist','Historique',19997]])if((v[k]||[]).length>=max&&v[k][max-1].some(x=>String(x).trim()!==''))dire(`Onglet ${n} trop long`,"Les dernières lignes ne sont peut-être pas lues. Il faut agrandir la plage lue par le gardien.");
  const cs=table(v.cours,'Cours',['Code','Date du cours','Heure de récupération','Statut']),cm=new Map();for(const r of cs)if(!cm.has(r.Code))cm.set(r.Code,r);
- const L=lg.filter(r=>{if(r.Compte&&r.Ligne)return true;if(num(r.Valeur))throw{code:'calcul',message:'valeur sans contrat ou sans nom de ligne (onglet Lignes).'};return false}).map(r=>{const c=cm.get(r['Code cotation']),cours=r.Mode==='Cours',d=cours?date(c?c['Date du cours']:r['Date cours manuel']):date(r['Date relevé']),sv=c?c.Statut:'',age=d?dif(T,d):999;
+ const L=lg.filter(r=>{if(r.Compte&&r.Ligne)return true;if(num(r.Valeur)!==0&&(r.Valeur||r.Compte||r.Ligne))throw{code:'calcul',message:'valeur sans contrat ou sans nom de ligne (onglet Lignes).'};return false}).map(r=>{const c=cm.get(r['Code cotation']),cours=r.Mode==='Cours',d=cours?date(c?c['Date du cours']:r['Date cours manuel']):date(r['Date relevé']),sv=c?c.Statut:'',age=d?dif(T,d):999;
   const lim=!cours?SEUIL[r.Compte]||183:WEEKLY.includes(r.Compte)?12:r.Classe==='Cryptomonnaies'?2:5,x={c:r.Compte,n:r.Ligne,s:short(r.Ligne),isin:r.ISIN,code:r['Code cotation'],cl:r.Classe,cours,d,inv:num(r.Investi),q:num(r['Quantité']),v:num(r.Valeur),g:num(r['Plus-value'])};
   for(const[k,t]of[['v','Valeur'],['g','Plus-value']])if(Number.isNaN(x[k]))throw{code:'calcul',message:`valeur ${r[t]===''?'vide':'illisible'} pour ${x.s} (onglet Lignes, colonne ${t}).`};
   for(const[k,t]of[['inv','Investi'],['q','Quantité']])if(Number.isNaN(x[k])&&r[t]!=='')throw{code:'calcul',message:`valeur illisible pour ${x.s} (onglet Lignes, colonne ${t}).`};
@@ -50,7 +50,7 @@ const build=(v,prix)=>{
   if(x.ko){x.v=x.g=x.p=null;doute(x.n,cours?'cours manquant':'relevé manquant')}
   else if(cours&&x.q>0&&Math.abs(x.q*num(r.Cours)-x.v)>Math.max(1,Math.abs(x.v)*.005))dire('Valeur à contrôler',`${x.s} : la valeur ne correspond pas à la quantité multipliée par le cours. Vérifie l'onglet Lignes.`);
   if(x.v<0)dire('Valeur négative',`${x.s} : une vente dépasse sans doute la quantité détenue. Vérifie l'onglet Mouvements.`);return x});
- for(const x of L)if(L.some(y=>y!==x&&y.n===x.n)){doute(x.n,'ligne en double');dire('Ligne en double',`${x.s} apparaît plusieurs fois dans l'onglet Lignes. Donne un nom différent à chacune.`)}
+ for(const x of L)if(L.some(y=>y!==x&&y.n===x.n)){doute(x.n,'ligne en double');dire('Ligne en double',`${x.s} apparaît plusieurs fois dans l'onglet Lignes : ses mouvements sont comptés plusieurs fois, le total est sans doute trop haut. Donne un nom différent à chaque ligne.`)}
  const KO=L.filter(x=>x.ko),O=L.filter(x=>x.v>0||x.ko),TOTAL=O.some(x=>!x.ko)?sum(L,x=>x.v||0):null;
  if(!O.length)throw{code:'vide',message:'aucune ligne détenue.'};
  /* Mouvements qui fausseraient un gain */
@@ -63,7 +63,8 @@ const build=(v,prix)=>{
   else if(COUT.includes(t)){if(Number.isNaN(q))e(`quantité absente ou illisible, frais${ou}`)}
   else if(PER.includes(x.c))e(`type « ${t||'vide'} » non prévu${ou}`);
   if(d&&d>T)e(`mouvement daté dans le futur (${r.Date})`);else if(!d&&PER.includes(x.c))e(r.Date?`date illisible (${r.Date})`:'mouvement sans date');
-  if(d&&x.d&&!x.cours&&x.v>0&&d>x.d&&[...PLUS,...MOINS].includes(t))e(`mouvement${ou} plus récent que le relevé`)}
+  /* Après la date du relevé, le fichier n'ajoute à la valeur que les types Versement et Retrait, pas les achats ni les ventes */
+  if(d&&x.d&&!x.cours&&x.v>0&&d>x.d&&[...PLUS,...MOINS].includes(t)){const m=`mouvement${ou} plus récent que le relevé`;doute(x.n,m);dire('Relevé à mettre à jour',`${x.s} : ${m}, donc absent de sa valeur. Saisis un relevé plus récent.`)}}
  /* Achats programmés : le fichier compte l'argent dès l'échéance, même si la quantité manque */
  const gen=table(v.gen,'DCA auto',['Ligne','Date','Montant','Quantité','Prix réel','Qté réelle']).map(r=>({n:r.Ligne,d:date(r.Date),m:num(r.Montant),q:num(r['Quantité']),est:!(num(r['Qté réelle'])>0)})).filter(r=>r.n&&r.d&&r.d<=T);
  for(const r of gen){const x=by.get(r.n);if(!x){dire('Achat programmé sans ligne',`« ${r.n} » n'existe pas dans l'onglet Lignes.`);continue}
@@ -71,7 +72,12 @@ const build=(v,prix)=>{
   if(Number.isNaN(r.m)){doute(r.n,'achat programmé sans montant');dire('Achat programmé incomplet',`${x.s}, le ${day(r.d)} : montant illisible dans l'onglet DCA auto.`)}
   if(r.est)x.est=(x.est||0)+1;
   if(mv.some(y=>y.Ligne===r.n&&y.Type==='Achat'&&date(y.Date)&&Math.abs(dif(date(y.Date),r.d))<=7&&Math.abs(num(y['Montant EUR'])-r.m)<=r.m*.1)){doute(r.n,'achat peut-être compté deux fois');dire('Achat peut-être compté deux fois',`${x.s}, autour du ${day(r.d)} : présent dans DCA auto et dans Mouvements.`)}}
- for(const[n]of flou){const x=by.get(n);if(!x.ko&&flou.get(n)!=='ligne en double')x.g=x.p=null}
+ /* Quantités : l'onglet Lignes doit retrouver la somme des mouvements (écart toléré : 5 €) */
+ const qm=new Map(),bad=[],sens=t=>PLUS.includes(t)?1:MOINS.includes(t)||COUT.includes(t)?-1:0,compte=(n,q,m,p)=>{const z=qm.get(n)||{q:0,p:0};z.q+=q||0;z.p=p||(q&&m?Math.abs(m/q):0)||z.p;qm.set(n,z)};
+ for(const r of mv){const d=date(r.Date),x=by.get(r.Ligne),q=num(r['Quantité']);if(x&&PER.includes(x.c)&&d&&d<=T)compte(x.n,sens(r.Type)*Math.abs(q),num(r['Montant EUR']),num(r.Prix))}
+ for(const r of gen)if(r.q>0&&by.has(r.n))compte(r.n,r.q,r.m);
+ for(const x of L)if(PER.includes(x.c)&&!/neutralisation/.test(x.n)){const z=qm.get(x.n)||{q:0,p:1};if(Math.abs(z.q-(x.q||0))*(x.cl==='Fonds euros'?1:x.vf&&x.q?x.vf/x.q:z.p||1)>5){bad.push(x.s);doute(x.n,'quantités différentes')}}
+ for(const x of L)if(flou.has(x.n))x.g=x.p=null;
  const C=[...new Set(O.map(x=>x.c))].map(n=>{const a=L.filter(x=>x.c===n),inv=sum(a,x=>x.inv||0),g=a.some(x=>x.g==null)?null:sum(a,x=>x.g),l=O.filter(x=>x.c===n).sort((a,b)=>b.v-a.v),ko=l.filter(x=>x.ko);return{n,l,ko,v:ko.length===l.length?null:sum(a,x=>x.v||0),g,p:g!=null&&inv>0?g/inv*100:null}}).sort((a,b)=>b.v-a.v);
  for(const n of new Set([...PER,...Object.keys(FEE)]))if(!L.some(x=>x.c===n))dire(`Contrat « ${n} » introuvable`,"Il a changé de nom ou disparu de l'onglet Lignes : courbe et frais ne le comptent plus.");
  /* Contrats affichés : lignes séparées si demandé, ouverture (Fiscalité) et TRI (Performance) */
@@ -97,35 +103,36 @@ const build=(v,prix)=>{
  const nt=r=>{const n=r.Enveloppe.split(',')[0],k=[...K,...C].find(c=>c.n===n),t=/^Total/.test(n)?L.some(x=>x.g==null):!!k&&k.g==null;return{n:r.Enveloppe,v:num(r.Valeur),i:t?null:num(r['Impôts estimés']),net:t?null:num(r['Net estimé'])}};
  const ta=/20\d\d/.exec((v.fisc.find(r=>/^Impôt, taux/.test(r[0]))||[]).join(' '));
  const tax={l:fi.slice(0,fk).map(nt),t:nt(fi[fk]),per:fi[fk+1]&&/PER/.test(fi[fk+1].Enveloppe)?nt(fi[fk+1]):null,an:ta?+ta[0]:null};
- const cv=(l,o)=>{const r=(v.calc||[]).find(r=>String(r[0]).trim()===l);if(!r){if(o)return'';throw{code:'structure',message:`« ${l} » introuvable dans l'onglet Calculs accueil.`}}return r[1]};
- /* Au-delà de 200 % par an, la cellule a perdu son format : on ne l'affiche pas */
- const ta2=l=>{const x=num(cv(l));return Math.abs(x)<=2?x*100:null},sur=!L.some(x=>x.g==null),md=date(cv('Date de clôture',1));
- const msci={me:sur?num(cv(CF.libelleMoi)):null,etf:num(cv("Mêmes versements, valeur de l'ETF"))||null,r:sur?ta2('Mon rendement annualisé'):null,rb:ta2("Rendement annualisé de l'ETF"),d:md};
+ const cv=(l,o)=>{const r=(v.calc||[]).find(r=>String(r[0]).trim()===l);if(!r){if(o)return'';throw{code:'structure',message:`« ${l} » introuvable dans l'onglet Calculs accueil.`}}return String(r[1]??'').trim()};
+ /* « 8,1 » sans signe % serait lu 810 %. Seul le rendement de l'ETF arrive en fraction (0,16), donc toujours sous 1. */
+ const ta2=(l,f)=>{const s=cv(l),x=num(s);return /%$/.test(s)||f&&Math.abs(x)<1?x*100:null},sur=!L.some(x=>x.g==null),md=date(cv('Date de clôture',1));
+ const msci={me:sur?num(cv(CF.libelleMoi)):null,etf:num(cv("Mêmes versements, valeur de l'ETF"))||null,r:sur?ta2('Mon rendement annualisé'):null,rb:ta2("Rendement annualisé de l'ETF",1),d:md};
+ if(sur&&(!ok(msci.r)||!ok(msci.me)))dire('Rendement global illisible',"Vérifie « Mon rendement annualisé » dans l'onglet Calculs accueil : il doit être en pourcentage.");
  if(!ok(msci.etf)||!ok(msci.rb))dire('Comparaison MSCI World indisponible',"Le fichier n'a pas reçu le cours de l'ETF. Rien à faire, il réessaie seul.");
- else if(md&&dif(T,md)>5)dire('Cours du MSCI World ancien',`Le dernier date du ${day(md)}.`);
+ else if(!md||dif(T,md)<-1)dire('Date du cours MSCI World inconnue',"La comparaison peut reposer sur un cours ancien. Vérifie l'onglet Calculs accueil.");
+ else if(dif(T,md)>5)dire('Cours du MSCI World ancien',`Le dernier date du ${day(md)}.`);
  /* Frais annuels connus */
  const fees=C.filter(c=>c.n in FEE).map(c=>({n:c.n,t:c.v,v:sum(c.l,x=>(x.v||0)*(FEE[c.n]+(TER[x.isin]||0))/100)})).filter(x=>x.v>=.005).sort((a,b)=>b.v-a.v);
- const sansTer=O.filter(x=>x.c in FEE&&x.isin&&!(x.isin in TER)).map(x=>x.s);
+ const sansTer=O.filter(x=>x.c in FEE&&(x.ko||x.isin&&!(x.isin in TER))).map(x=>x.s);
  const y1=new Date(T.getFullYear()-1,T.getMonth(),T.getDate());
  const paid=sum(mv.filter(r=>{const d=date(r.Date);return r.Type==='Frais'&&d>=y1&&d<=T}),r=>num(r['Quantité'])*num(r.Prix));
  /* Courbe : quantités datées du fichier × vrais cours de clôture */
  const ev=[];
- const add=(d,n,t,m,q,p)=>{const x=by.get(n);if(!d||!x||!PER.includes(x.c)||d>T)return;const s=PLUS.includes(t)?1:MOINS.includes(t)?-1:COUT.includes(t)?-1:0;if(!s)return;ev.push({k:key(d),n,q:s*Math.abs(q),f:COUT.includes(t)?0:s*Math.abs(m),x:t==='Arbitrage sortie'?Math.abs(m):0,p:p||(q&&m?Math.abs(m/q):0)})};
+ const add=(d,n,t,m,q,p)=>{const x=by.get(n);if(!d||!x||!PER.includes(x.c)||d>T)return;const s=sens(t);if(!s)return;ev.push({k:key(d),n,q:s*Math.abs(q),f:COUT.includes(t)?0:s*Math.abs(m),x:t==='Arbitrage sortie'?Math.abs(m):0,p:p||(q&&m?Math.abs(m/q):0)})};
  for(const r of mv)add(date(r.Date),r.Ligne,r.Type,num(r['Montant EUR'])||0,num(r['Quantité'])||0,num(r.Prix)||0);
  for(const r of gen)if(r.q>0)add(r.d,r.n,'Achat',r.m||0,r.q,0);
  ev.sort((a,b)=>a.k<b.k?-1:a.k>b.k?1:0);
  const px={};for(const k in prix)px[k]={...prix[k]};
  for(const r of table(v.hist,'Historique',['Code','Prix','Devise','Date de cotation'])){if(r.Devise&&r.Devise!=='EUR'){dire('Cours en devise non converti',`${r.Code} est coté en ${r.Devise} dans l'onglet Historique : la courbe l'ignore.`);continue}const d=date(r['Date de cotation']),p=num(r.Prix);if(d&&p>0)(px[r.Code]??={})[key(d)]=p}
  const cur=PER.filter(p=>L.some(x=>x.c===p)),P={n:cur,part:sum(C.filter(c=>cur.includes(c.n)),c=>c.v)};
- const dates=[],val=[],inv=[],q={},lp={},W=new Map();let i=0,f=0,bad=[];
+ const dates=[],val=[],inv=[],q={},lp={},W=new Map();const vu=new Set();let i=0,f=0;
  const wl=n=>{let w=W.get(n);if(!w){const z=dates.map(()=>0);W.set(n,w={v:[...z],f:[...z],c:[...z],r:[...z],i:[...z],x:[...z],F:0,C:0,R:0,I:0,X:0})}return w};
  if(ev.length){const[a,b,c]=ev[0].k.split('-');
   for(let d=new Date(+a,b-1,+c-1);d<=T;d=new Date(d.getFullYear(),d.getMonth(),d.getDate()+1)){const k=key(d),td=[];
-   for(;i<ev.length&&ev[i].k<=k;i++){const e=ev[i];q[e.n]=(q[e.n]||0)+e.q;f+=e.f;{const w=wl(e.n);w.F+=e.f;w.I+=Math.max(0,e.f);w.X+=e.x}if(!e.f)td.push(e);const x=by.get(e.n),co=x.code||EXTRA[x.isin];if(e.p&&!(co&&px[co]&&lp[e.n]))lp[e.n]=e.p}
-   let t=0;const vn={};for(const n in q){if(Math.abs(q[n])<1e-7&&!td.some(e=>e.n===n))continue;const x=by.get(n),co=/USDC/.test(n)?'USDC/EUR':x.code||EXTRA[x.isin];const z=co&&px[co]&&px[co][k];if(z)lp[n]=z;const pu=x.cl==='Fonds euros'?1:Math.abs(q[n])<1e-7?lp[n]||0:lp[n]||NaN;t+=vn[n]=q[n]*pu;for(const e of td)if(e.n===n)wl(n)[e.q<0?'C':'R']+=e.q*pu}
+   for(;i<ev.length&&ev[i].k<=k;i++){const e=ev[i];q[e.n]=(q[e.n]||0)+e.q;f+=e.f;{const w=wl(e.n);w.F+=e.f;w.I+=Math.max(0,e.f);w.X+=e.x}if(!e.f)td.push(e);if(e.p&&!vu.has(e.n))lp[e.n]=e.p}
+   let t=0;const vn={};for(const n in q){if(Math.abs(q[n])<1e-7&&!td.some(e=>e.n===n))continue;const x=by.get(n),co=/USDC/.test(n)?'USDC/EUR':x.code||EXTRA[x.isin];const z=co&&px[co]&&px[co][k];if(z){lp[n]=z;vu.add(n)}const pu=x.cl==='Fonds euros'?1:Math.abs(q[n])<1e-7?lp[n]||0:lp[n]||NaN;t+=vn[n]=q[n]*pu;for(const e of td)if(e.n===n)wl(n)[e.q<0?'C':'R']+=e.q*pu}
    for(const[n,w]of W){w.v.push(vn[n]??0);w.f.push(w.F);w.c.push(w.C);w.r.push(w.R);w.i.push(w.I);w.x.push(w.X)}
    dates.push(d);val.push(t);inv.push(f)}
-  for(const x of L)if(cur.includes(x.c)&&!/neutralisation/.test(x.n)&&Math.abs((q[x.n]||0)-(x.q||0))*(x.cl==='Fonds euros'?1:x.v&&x.q?x.v/x.q:lp[x.n]||1)>5){bad.push(x.s);doute(x.n,'quantités différentes')}
   val[val.length-1]=KO.some(x=>cur.includes(x.c))?NaN:P.part;for(const x of L)if(cur.includes(x.c)&&(x.vf||W.has(x.n)))wl(x.n).v[dates.length-1]=x.ko?NaN:x.v}
  else if(cur.length)dire('Courbe indisponible',"L'onglet Mouvements ne contient aucune opération lisible.");
  /* Ce qui a fait bouger la valeur entre deux jours : versements, cours, frais, intérêts, par ligne */
@@ -142,7 +149,7 @@ const build=(v,prix)=>{
  /* Une seule mesure partout : gain / (valeur de départ + achats de la période). Sur « Tout », c'est la colonne Perf de l'onglet Lignes.
     Pour un contrat, l'argent passé d'une ligne à l'autre (x) n'est pas compté deux fois. */
  const perfs=s=>{const w=why(s);return cur.map(c=>{const f=flouP.find(x=>x.c===c);if(f)return{c,h:[],p:null,g:null,f};const l=w.l.filter(x=>x.c===c),g=sum(l,x=>x.g),pj=(q,int)=>{const b=sum(q,x=>x.a+x.i)-(int?sum(q,x=>x.x):0);return b>=1?sum(q,x=>x.g)/b*100:null},
-   h=l.filter(x=>x.held).sort((a,b)=>b.b-a.b).map(x=>({s:by.get(x.k).cl==='Fonds euros'?'Fonds euros':x.s,g:x.g,old:by.get(x.k).old,od:x.d1||by.get(x.k).d,...(s==null?{p:x.d0?pj([x]):null,no:!x.d0,d0:x.d0,d1:x.d1}:{p:pj([x]),...debut([W.get(x.k)],s)})})),z=l.filter(x=>!x.held),r={c,g,h,p:pj(l,1),z:sum(z,x=>x.g),nz:z.filter(x=>Math.abs(x.g)>=.005).length,vendu:!h.length};
+   h=l.filter(x=>x.held).sort((a,b)=>b.b-a.b).map(x=>({s:by.get(x.k).cl==='Fonds euros'?'Fonds euros':x.s,g:x.g,old:by.get(x.k).old,od:x.d1||by.get(x.k).d,...(s==null?{p:x.d0?pj([x]):null,no:!x.d0,d0:x.d0,d1:x.d1}:{p:pj([x]),...debut([W.get(x.k)],s)})})),z=l.filter(x=>!x.held),r={c,g,h,p:pj(l,1),z:sum(z,x=>x.g),nz:z.filter(x=>Math.abs(x.g)>=.005).length,vendu:!O.some(x=>x.c===c)};
    if(s==null){const q=l.filter(x=>x.d0);return q.length?{...r,d0:new Date(Math.min(...q.map(x=>+x.d0))),d1:new Date(Math.max(...q.map(x=>+x.d1)))}:{...r,p:null,no:h.length>0}}
    return{...r,...debut(l.map(x=>W.get(x.k)),s)}})};
  /* Mise à jour du matin */
@@ -151,14 +158,13 @@ const build=(v,prix)=>{
  const majd=maj?new Date(1899,11,30,0,Math.round(maj*1440)):null;
  const rl={};for(const r of table(v.rel,'Relevés',['Date','Compte','Contrôle'])){const d=date(r.Date);if(!C.some(c=>c.n===r.Compte))continue;if(!d||d>T)dire('Relevé à vérifier',`${r.Compte} : date ${!d?'absente ou illisible':'dans le futur'} dans l'onglet Relevés.`);else if((!rl[r.Compte]||d>=rl[r.Compte].d))rl[r.Compte]={d,ok:r['Contrôle']}}
  const tf=sum(L,x=>x.vf),ctl=Math.abs(tax.t.v+(tax.per?tax.per.v:0)-tf);
- if(!(ctl<=2))dire('Totaux à contrôler',ok(ctl)?`Écart de ${eur(ctl)} entre les onglets Lignes et Fiscalité.`:"Le total de l'onglet Fiscalité est vide ou illisible.");
- for(const d of['Zone','Secteur','Classe'])expo(d);
- return{anom,flou,flouP,fige,KO,sansTer,why,perfs,T,L,O,C,K,TOTAL,expo,plan,tax,msci,fees,paid,P,dates,val,inv,bad,majd,rl}};
+  for(const d of['Zone','Secteur','Classe'])expo(d);
+ return{anom,ctl,flou,flouP,fige,KO,sansTer,why,perfs,T,L,O,C,K,TOTAL,expo,plan,tax,msci,fees,paid,P,dates,val,inv,bad,majd,rl}};
 /* ---------- Lecture ---------- */
 const TXT={reseau:'Pas de connexion internet, ou service momentanément indisponible.',onglet:'Un onglet du fichier a été renommé ou supprimé.',structure:'Le fichier a changé : ',calcul:'Le fichier contient une ',vide:'Le fichier ne contient '};
 const msg=e=>{const c=e&&e.code,t=TXT[c];return t?t+(['structure','calcul','vide'].includes(c)?e.message||'':''):'Lecture du fichier impossible pour le moment.'};
 const dezip=async s=>JSON.parse(await new Response(new Blob([Uint8Array.from(atob(s),c=>c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('gzip'))).text());
-const poser=async v=>{CF=v.cfg;TER=CF.ter;FEE=CF.frais;SEUIL=CF.seuil;WEEKLY=CF.hebdo;EXTRA=CF.extra;PER=CF.courbe;PRIX=PRIX||await dezip(v.prix);D=build(v,PRIX);last=Date.now();st={k:'ok',t:new Date()}};
+const poser=async v=>{CF=v.cfg;TER=CF.ter;FEE=CF.frais;SEUIL=CF.seuil;WEEKLY=CF.hebdo;EXTRA=CF.extra;PER=CF.courbe;PRIX=v.prix||!PRIX?await dezip(v.prix):PRIX;D=build(v,PRIX);last=Date.now();st={k:'ok',t:new Date()}};
 const rate=e=>{st=D?{k:'old',t:st.t||new Date(last),m:msg(e)}:{k:'ko',m:msg(e)}};
 const load=async()=>{
  if(busy)return;busy=true;if(!D)st={k:'load'};all();const g=gen;
@@ -192,6 +198,7 @@ const alerts=()=>{const a=[];
  if(D.majd&&Date.now()-D.majd>30*36e5)a.push(['warn','warn','Mise à jour du matin non passée',`Dernier passage le ${day(D.majd)} à ${hm(D.majd)}.`,'a-fresh','Date des cours']);
  for(const c in D.rl){const r=D.rl[c],n=dif(D.T,r.d);if(n>(SEUIL[c]||183))a.push(['warn','warn',`Relevé ${c} à renouveler`,`Le dernier date du ${dy(r.d)}.`,'a-fresh','Date des cours']);else if(r.ok!=='OK')w(r.ok?`Écart avec le relevé ${c}`:`Relevé ${c} non contrôlé`,'Voir l\'onglet Relevés du fichier.')}
  for(const x of D.anom)w(...x);
+ if(!(D.ctl<=2))w('Totaux à contrôler',ok(D.ctl)?`Écart de ${eur(D.ctl)} entre les onglets Lignes et Fiscalité.`:"Le total de l'onglet Fiscalité est vide ou illisible.");
  if(D.bad.length)w('Courbe à contrôler','Quantités différentes entre les onglets Lignes et Mouvements : '+D.bad.join(', '));
  const g=new Map();for(const p of D.plan)if(dif(p.d,D.T)<=7){const k=key(p.d)+p.c;g.has(k)?g.get(k).m+=p.m:g.set(k,{...p})}
  for(const p of g.values()){const n=dif(p.d,D.T);a.push(['cal','',`Versement de ${eur(p.m)} le ${day(p.d)}`,`${p.c}, ${n===0?"aujourd'hui":n===1?'demain':'dans '+n+' jours'}`,'a-plan','Versements à venir'])}
@@ -263,7 +270,7 @@ const all=()=>{
  $('einfo').textContent=!ex.length?'Indisponible : aucune ligne valorisée.':`${ex[0].n} : ${pc(ex[0].v/D.TOTAL*100)} de ton patrimoine, à travers ${ex[0].l.length} ligne${ex[0].l.length>1?'s':''}. Touche une barre pour le détail.${D.KO.length?` Sans ${noms(D.KO)}.`:''}`;
  $('elist').innerHTML=ex.map(x=>`<li><details data-n="${esc(x.n)}"${op.includes(x.n)?' open':''}><summary class="bar"><span>${esc(x.n)}</span><b>${pc(x.v/D.TOTAL*100)}</b><i style="--w:${x.v/ex[0].v*100}%"></i></summary>${x.l.map(([n,v])=>`<p><span>${esc(n)}</span><span>${eur(v)}</span></p>`).join('')}</details></li>`).join('');
  $('fees').innerHTML=`<div class="lead"><b>${eur(ft)} par an</b><span class="soft">${D.sansTer.length?'Estimation incomplète.':'Estimation au plus haut, frais du contrat et des fonds compris.'}</span></div>`+D.fees.map(x=>`<div class="bar"><span>${esc(x.n)} <span class="soft small">${(x.v/x.t*100).toFixed(2).replace('.',',')}\u00a0%</span></span><b>${eur(x.v)}</b><i style="--w:${x.v/D.fees[0].v*100}%"></i></div>`).join('');
- $('feen').textContent=`${none.length?none.join(', ')+' : frais non renseignés. ':''}${D.sansTer.length?'Frais du fonds inconnus, non comptés : '+D.sansTer.join(', ')+'. ':''}${CF.noteFrais} ${CF.notePreleves} : ${eur(D.paid)} déjà prélevés en parts sur 12 mois.`;
+ $('feen').textContent=`${none.length?none.join(', ')+' : frais non renseignés. ':''}${D.sansTer.length?'Frais inconnus ou cours manquant, non comptés : '+D.sansTer.join(', ')+'. ':''}${CF.noteFrais} ${CF.notePreleves} : ${eur(D.paid)} déjà prélevés en parts sur 12 mois.`;
  const ec=ok(m.me)&&ok(m.etf)?m.me-m.etf:null;
  $('msci').innerHTML=row(esc(CF.libelleMoi),`<small>${pc(m.r,1)} par an</small>`,eur(m.me),'')+row('MSCI World',`<small>${pc(m.rb,1)} par an${m.d?', cours du '+day(m.d):''}</small>`,eur(m.etf),'')+row('Écart','',ec==null?'–':`<span class="${cl(ec)}">${sg(ec)}</span>`,'');
  const li=(r,n,d)=>row(esc(n),d||`<small>Impôts : ${eur(r.i)}</small>`,eur(r.net),'');

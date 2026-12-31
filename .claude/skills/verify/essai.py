@@ -84,6 +84,16 @@ def nouveau_fonds(v):
     v["prix"] = base64.b64encode(gzip.compress(json.dumps({"FIC": {jour(n).isoformat(): 105 for n in range(20)}}).encode())).decode()
 
 
+def deux_achats(v):
+    # 100 parts à 100 € puis 100 parts à 120 €, premier cours connu 20 jours avant aujourd'hui : 105 €
+    nouveau_fonds(v)
+    met(v, "mouv", 1, "Date", fr(jour(60)))
+    v["mouv"].append([fr(jour(35)), "Fonds Fictif Monde", "Achat", "12000", "100", "120"])
+    for c, x in (("Investi", "22000"), ("Quantité", "200"), ("Cours", "105"), ("Valeur", "21000"), ("Plus-value", "-1000")):
+        met(v, "lignes", 1, c, x)
+    met(v, "hist", 1, "Prix", "105"); met(v, "fisc", 1, "Valeur", "21000"); met(v, "fisc", 3, "Valeur", "22000")
+
+
 def moitie(v): met(v, "expo", 1, "Poids", "60%")
 def ajoute(onglet, *l): return lambda v: v[onglet].append(list(l))
 def cellule(*a): return lambda v: met(v, *a)
@@ -93,7 +103,7 @@ def retire(onglet, n): return lambda v: v[onglet].pop(n)
 
 # (nom, modification, textes attendus, textes interdits)
 CAS = [
-    ("cours manquant : jamais compté au prix d'achat", sans_cours, ["Total sans Fonds Fictif Monde", "Cours manquant", "Gain non affiché"], ["11 000 €", "10 000 €", "11 700 €"]),
+    ("cours manquant : jamais compté au prix d'achat", sans_cours, ["Total sans Fonds Fictif Monde", "Cours manquant", "Gain non affiché", "Estimation incomplète"], ["au plus haut", "11 000 €", "10 000 €", "11 700 €"]),
     ("tous les cours manquants : total indisponible", lambda v: (sans_cours(v), v["lignes"].pop(2), v["rel"].pop(1)), ["Total sans", "Cours manquant"], ["10 000 €", "Patrimoine total 0 €"]),
     ("cours ancien", cellule("cours", 1, "Date du cours", fr(jour(20))), ["ligne non actualisée", "1 cours non actualisé"], ["Tout est à jour"]),
     ("statut « Non actualisé » avec date récente", cellule("cours", 1, "Statut", "Non actualisé"), ["ligne non actualisée"], ["Tout est à jour"]),
@@ -106,22 +116,25 @@ CAS = [
     ("cours qui bondit", lambda v: (met(v, "hist", 1, "Prix", "1100"), met(v, "lignes", 1, "Cours", "1100"), met(v, "lignes", 1, "Valeur", "110000")), ["Variation inhabituelle"], []),
     ("cours en dollars dans l'historique", lambda v: v["hist"].append(["FIC", "150", "USD", fr(jour(1))]), ["Cours en devise non converti"], []),
     ("fonds acheté avant son premier cours connu", nouveau_fonds, ["+1 000 €"], ["+11 000 €"]),
+    ("deux achats avant le premier cours connu : dernier prix payé retenu", deux_achats, ["−1 000 €", "−3 000 €"], ["+1 000 €"]),
     ("valeur vide", cellule("lignes", 1, "Valeur", ""), ["Indisponible", "valeur vide pour Fonds Fictif Monde"], ["12 000", "1 000 €"]),
     ("valeur en erreur (#N/A)", cellule("lignes", 1, "Valeur", "#N/A"), ["Indisponible", "valeur illisible"], ["1 000 €"]),
     ("quantité en erreur", cellule("lignes", 1, "Quantité", "#REF!"), ["Indisponible", "colonne Quantité"], []),
     ("ligne sans nom de contrat", cellule("lignes", 1, "Compte", ""), ["Indisponible", "valeur sans contrat"], ["1 000 €"]),
+    ("ligne sans contrat et valeur en erreur", lambda v: (met(v, "lignes", 1, "Compte", ""), met(v, "lignes", 1, "Valeur", "#N/A")), ["Indisponible", "valeur sans contrat"], ["1 000 €"]),
     ("valeur tapée à la place de la formule", cellule("lignes", 1, "Valeur", "15000"), ["Valeur à contrôler"], []),
     ("valeur négative", lambda v: v["lignes"].append(["Contrat A", "Vendu en trop", "", "", "Actions", "Valeur relevé", "", fr(J), "0", "-5", "", "-500", "-500", "Relevé"]), ["Valeur négative"], []),
     ("plus-value sans argent investi : pas de 0 %", cellule("lignes", 1, "Investi", "-"), ["+1 000 € · –"], []),
-    ("deux lignes du même nom", lambda v: v["lignes"].append(["Contrat B"] + v["lignes"][1][1:]), ["Ligne en double"], []),
+    ("deux lignes du même nom", lambda v: v["lignes"].append(["Contrat B"] + v["lignes"][1][1:]), ["Ligne en double"], ["+8,0 % par an"]),
     ("MSCI World vide : pas de 0 €", lambda v: (met_calc(v, "Mêmes versements, valeur de l'ETF", ""), met_calc(v, "Rendement annualisé de l'ETF", "")), ["Comparaison MSCI World indisponible", "Écart –"], ["+12 000 €", "MSCI World : 0"]),
     ("cours du MSCI World ancien", lambda v: met_calc(v, "Date de clôture", serie(jour(9))), ["Cours du MSCI World ancien"], []),
-    ("rendement sans format pourcentage", lambda v: met_calc(v, "Mon rendement annualisé", "8,1"), [], ["810,0 %"]),
+    ("date du cours MSCI World absente", lambda v: met_calc(v, "Date de clôture", ""), ["Date du cours MSCI World inconnue"], ["Rien à signaler"]),
+    ("rendement sans format pourcentage", lambda v: met_calc(v, "Mon rendement annualisé", "1,5"), ["Rendement global illisible"], ["150,0 %"]),
     ("impôts vides : pas de 0 €", lambda v: (met(v, "fisc", 1, "Impôts estimés", ""), met(v, "fisc", 1, "Net estimé", "#N/A")), ["Contrat A Impôts : – –"], ["NaN"]),
     ("total fiscal vide", cellule("fisc", 3, "Valeur", ""), ["Totaux à contrôler"], []),
     ("taux d'impôt de l'an dernier", cellule("fisc", 5, "Ouverture", f"Source fictive du 08/04/{J.year - 1}"), [f"Taux d'impôt de {J.year - 1}", f"à confirmer pour {J.year}"], []),
     ("vente totale : le gain reste, la perte n'est pas inventée", vendre, ["Tout vendu", "+1 000 €"], ["−100,0 %", "−10 000 €", "Courbe à contrôler"]),
-    ("vente absente de Mouvements", lambda v: (vendre(v), v["mouv"].pop()), ["Courbe à contrôler", "Gain non affiché"], ["−11 000 €"]),
+    ("vente absente de Mouvements", lambda v: (vendre(v), v["mouv"].pop()), ["Courbe à contrôler", "Gain non affiché"], ["−11 000 €", "+1 000 €", "+8,0 %"]),
     ("versement le jour même : pas compté comme un gain", verse, ["+1 000 €", "1 achat programmé compté"], ["+1 110 €", "Courbe à contrôler"]),
     ("versement le jour même sans quantité : pas de fausse perte", lambda v: verse(v, "0,00", "110", "11000"), ["Achat programmé incomplet", "Gain non affiché"], ["+890 €", "−110 €"]),
     ("achat compté deux fois", deux_fois, ["Achat peut-être compté deux fois"], []),
@@ -131,7 +144,7 @@ CAS = [
     ("type de mouvement inconnu", ajoute("mouv", fr(jour(5)), "Fonds Fictif Monde", "Transfert", "100", "1", "100"), ["type « Transfert » non prévu"], []),
     ("mouvement vers une ligne inconnue", ajoute("mouv", fr(jour(5)), "Fonds Renommé", "Achat", "100", "1", "100"), ["Mouvement sans ligne"], []),
     ("mouvement plus récent que le relevé", ajoute("mouv", fr(jour(2)), "Fonds euros fictif", "Achat", "100", "100", "1"), ["plus récent que le relevé"], []),
-    ("onglet Mouvements vidé", lambda v: v["mouv"].pop(1), ["Courbe indisponible"], []),
+    ("onglet Mouvements vidé", lambda v: v["mouv"].pop(1), ["Courbe indisponible"], ["Tout vendu"]),
     ("versement programmé sans date", cellule("dca", 1, "Prochaine échéance", ""), ["Versement programmé à vérifier", "Aucun achat programmé"], []),
     ("versement programmé dépassé", cellule("dca", 1, "Prochaine échéance", fr(jour(2))), ["échéance passée"], []),
     ("un seul achat programmé", lambda v: None, ["1 achat programmé"], ["1 achats", "programmés"]),
@@ -260,6 +273,10 @@ with sync_playwright() as p:
             voulus = ["12 000 €"]
         manque = [x for x in voulus if x not in t]; trop = [x for x in interdits + ["NaN", "undefined", "Infinity", "Invalid"] if x in t]
         verifie(nom + (f" (absent : {manque})" if manque else "") + (f" (présent : {trop})" if trop else ""), not manque and not trop and len(erreurs) == n0)
+    # L'écart entre onglets suit l'œil : masqué puis affiché, sans relire le fichier
+    v = copy.deepcopy(DONNEES); met(v, "fisc", 3, "Valeur", "13234"); t = ouvrir(v)
+    pg.evaluate("document.querySelector('#hide').click()"); m = pg.evaluate(LIRE)
+    verifie("alerte d'écart masquée avec les montants", "Écart de 1 234 €" in t and "1 234" not in m and "Écart de ••••" in m)
     for i, abime in enumerate((sans_cours, lambda v: verse(v, "0,00", "110", "11000"), vendre), 6):
         v = copy.deepcopy(DONNEES); abime(v); ouvrir(v)
         for t in ("accueil", "alertes"):

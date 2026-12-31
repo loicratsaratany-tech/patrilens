@@ -7,6 +7,7 @@ SORTIE = pathlib.Path(tempfile.mkdtemp(prefix="patrilens-"))
 J = dt.date.today()
 fr = lambda d: d.strftime("%d/%m/%Y")
 jour = lambda n: J - dt.timedelta(days=n)
+mot = lambda d: f"{d.day} " + "janvier février mars avril mai juin juillet août septembre octobre novembre décembre".split()[d.month - 1] + ("" if d.year == J.year else f" {d.year}")
 serie = lambda d: str((d - dt.date(1899, 12, 30)).days)
 
 
@@ -100,11 +101,11 @@ CAS = [
     ("date du cours vide", cellule("cours", 1, "Date du cours", ""), ["date inconnue"], ["1970", "Tout est à jour", "décembre 1969"]),
     ("date impossible (31/02)", cellule("cours", 1, "Date du cours", "31/02/2026"), ["date inconnue"], ["Tout est à jour"]),
     ("date dans le futur (année mal saisie)", cellule("cours", 1, "Date du cours", fr(jour(-366))), ["Date dans le futur", "Vérifie l'année"], ["Tout est à jour"]),
-    ("cours de dates différentes : la plus ancienne est dite", ancien_puis_neuf, [" au "], []),
+    ("cours de dates différentes : la plus ancienne est dite", ancien_puis_neuf, [f"Cours du {mot(jour(3))} au {mot(J)}"], []),
     ("mise à jour du matin sans heure", cellule("cours", 1, "Heure de récupération", ""), ["Mise à jour du matin inconnue"], ["Rien à signaler"]),
     ("cours qui bondit", lambda v: (met(v, "hist", 1, "Prix", "1100"), met(v, "lignes", 1, "Cours", "1100"), met(v, "lignes", 1, "Valeur", "110000")), ["Variation inhabituelle"], []),
     ("cours en dollars dans l'historique", lambda v: v["hist"].append(["FIC", "150", "USD", fr(jour(1))]), ["Cours en devise non converti"], []),
-    ("fonds acheté avant son premier cours connu", nouveau_fonds, [], ["NaN"]),
+    ("fonds acheté avant son premier cours connu", nouveau_fonds, ["+1 000 €"], ["+11 000 €"]),
     ("valeur vide", cellule("lignes", 1, "Valeur", ""), ["Indisponible", "valeur vide pour Fonds Fictif Monde"], ["12 000", "1 000 €"]),
     ("valeur en erreur (#N/A)", cellule("lignes", 1, "Valeur", "#N/A"), ["Indisponible", "valeur illisible"], ["1 000 €"]),
     ("quantité en erreur", cellule("lignes", 1, "Quantité", "#REF!"), ["Indisponible", "colonne Quantité"], []),
